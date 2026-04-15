@@ -1,0 +1,95 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+_G.CrosshairEnabled = true
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "Crosshair"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = playerGui
+
+local container = Instance.new("Frame")
+container.Size = UDim2.new(0, 40, 0, 40)
+container.Position = UDim2.new(0.5, 0, 0.5, 0)
+container.AnchorPoint = Vector2.new(0.5, 0.5)
+container.BackgroundTransparency = 1
+container.Parent = screenGui
+
+local thickness = 2
+local armLength = 8
+local hookLength = 5
+
+local function makeLine(w, h, x, y)
+    local f = Instance.new("Frame")
+    f.Size = UDim2.new(0, w, 0, h)
+    f.Position = UDim2.new(0.5, x, 0.5, y)
+    f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    f.BorderSizePixel = 0
+    f.Parent = container
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 1
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Transparency = 0.5
+    stroke.LineJoinMode = Enum.LineJoinMode.Miter
+    stroke.Parent = f
+
+    return f, stroke
+end
+
+local lines = {}
+local strokes = {}
+
+local function addLine(w, h, x, y)
+    local f, stroke = makeLine(w, h, x, y)
+    table.insert(lines, f)
+    table.insert(strokes, stroke)
+end
+
+-- Center cross
+addLine(armLength * 2, thickness, -armLength, -thickness / 2)
+addLine(thickness, armLength * 2, -thickness / 2, -armLength)
+
+-- Hooks
+addLine(hookLength, thickness, thickness / 2, -armLength - thickness / 2)
+addLine(thickness, hookLength, armLength - thickness / 2, thickness / 2)
+addLine(hookLength, thickness, -thickness / 2 - hookLength, armLength - thickness / 2)
+addLine(thickness, hookLength, -armLength - thickness / 2, -thickness / 2 - hookLength)
+
+local hue = 0
+local rotation = 0
+
+RunService.RenderStepped:Connect(function(dt)
+    if not _G.CrosshairEnabled then return end
+
+    -- FIXED cursor tracking (true screen space)
+    local mousePos = UserInputService:GetMouseLocation()
+    container.Position = UDim2.new(0, mousePos.X, 0, mousePos.Y)
+
+    -- rainbow
+    hue = (hue + dt * 1.5) % 1
+    local color = Color3.fromHSV(hue, 1, 1)
+
+    for i, line in ipairs(lines) do
+        line.BackgroundColor3 = color
+        strokes[i].Color = color
+    end
+
+    -- spin
+    rotation = (rotation + dt * 360) % 360
+    container.Rotation = rotation
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Semicolon then
+        _G.CrosshairEnabled = not _G.CrosshairEnabled
+        container.Visible = _G.CrosshairEnabled
+        print("Crosshair:", _G.CrosshairEnabled and "ON" or "OFF")
+    end
+end)
